@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Stars } from "@/components/ui/stars";
 import { Star, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+
+const PAGE_SIZE = 10;
 
 interface Review {
   id: string;
@@ -22,19 +23,27 @@ interface ReviewsProps {
 }
 
 export function Reviews({ packageId, isLoggedIn }: ReviewsProps) {
-  const router = useRouter();
   const [reviews, setReviews] = useState<Review[]>([]);
+  const [total, setTotal] = useState(0);
+  const [average, setAverage] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    fetch(`/api/reviews?packageId=${packageId}`)
-      .then((r) => r.json())
-      .then((data) => setReviews(data))
-      .finally(() => setLoading(false));
+  const loadReviews = useCallback(async (skip: number) => {
+    const res = await fetch(`/api/reviews?packageId=${packageId}&take=${PAGE_SIZE}&skip=${skip}`);
+    const data = await res.json();
+    setReviews((prev) => (skip ? [...prev, ...data.reviews] : data.reviews));
+    setTotal(data.total);
+    setAverage(data.average);
+    setLoading(false);
   }, [packageId]);
+
+  useEffect(() => {
+    loadReviews(0);
+  }, [loadReviews]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -56,9 +65,7 @@ export function Reviews({ packageId, isLoggedIn }: ReviewsProps) {
       toast.success("Review submitted!");
       setComment("");
       setRating(5);
-      // Refresh reviews
-      const updated = await fetch(`/api/reviews?packageId=${packageId}`).then((r) => r.json());
-      setReviews(updated);
+      await loadReviews(0);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to submit review");
     } finally {
@@ -66,15 +73,13 @@ export function Reviews({ packageId, isLoggedIn }: ReviewsProps) {
     }
   }
 
-  const avgRating = reviews.length > 0 ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length : 0;
-
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
         <div className="text-center">
-          <div className="text-3xl font-bold">{avgRating.toFixed(1)}</div>
-          <Stars rating={Math.round(avgRating)} className="justify-center mt-1" />
-          <div className="text-xs text-muted-foreground mt-1">{reviews.length} review{reviews.length !== 1 ? "s" : ""}</div>
+          <div className="text-3xl font-bold">{average.toFixed(1)}</div>
+          <Stars rating={Math.round(average)} className="justify-center mt-1" />
+          <div className="text-xs text-muted-foreground mt-1">{total} review{total !== 1 ? "s" : ""}</div>
         </div>
       </div>
 
@@ -131,6 +136,25 @@ export function Reviews({ packageId, isLoggedIn }: ReviewsProps) {
               {review.comment && <p className="text-sm text-muted-foreground">{review.comment}</p>}
             </div>
           ))}
+          {reviews.length < total && (
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              disabled={loadingMore}
+              onClick={async () => {
+                setLoadingMore(true);
+                try {
+                  await loadReviews(reviews.length);
+                } finally {
+                  setLoadingMore(false);
+                }
+              }}
+            >
+              {loadingMore && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Show more reviews
+            </Button>
+          )}
         </div>
       )}
     </div>

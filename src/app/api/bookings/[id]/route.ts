@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -8,12 +8,7 @@ const CancelSchema = z.object({
 });
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  let session;
-  try {
-    session = await auth.api.getSession({ headers: request.headers });
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const session = await getSession(request.headers);
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -32,8 +27,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (booking.userId !== session.user.id) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  if (booking.status === "cancelled") {
-    return NextResponse.json({ error: "Already cancelled" }, { status: 400 });
+  if (booking.status !== "pending" && booking.status !== "confirmed") {
+    return NextResponse.json({ error: "Only pending or confirmed bookings can be cancelled" }, { status: 400 });
   }
 
   const updated = await prisma.booking.update({

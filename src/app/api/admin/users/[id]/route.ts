@@ -29,7 +29,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { error } = await requireAdmin(request);
+  const { user: actingAdmin, error } = await requireAdmin(request);
   if (error) return error;
 
   const parsed = UpdateRoleSchema.safeParse(await request.json());
@@ -37,8 +37,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ error: parsed.error.flatten().fieldErrors }, { status: 400 });
   }
 
+  const { id } = await params;
+  if (id === actingAdmin!.id && parsed.data.role !== "admin") {
+    return NextResponse.json({ error: "You cannot remove your own admin access" }, { status: 400 });
+  }
+
   try {
-    const { id } = await params;
     const user = await prisma.user.update({ where: { id }, data: { role: parsed.data.role } });
     return NextResponse.json({ id: user.id, role: user.role });
   } catch (e: unknown) {

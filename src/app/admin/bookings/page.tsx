@@ -12,6 +12,8 @@ import { toast } from "sonner";
 import { Check, X, Loader2, Search, CheckCircle, Download, Eye } from "lucide-react";
 import { exportCsv as exportCsvFile } from "@/lib/csv";
 import { bookingStatusVariant, bookingStatusLabel } from "@/lib/booking-status";
+import { formatMoney } from "@/lib/utils";
+import { formatDayShort } from "@/lib/date";
 
 interface Booking {
   id: string;
@@ -95,9 +97,9 @@ export default function AdminBookingsPage() {
     const headers = ["User", "Email", "Package", "Travel Date", "Booked", "Guests", "Total", "Status"];
     const rows = filtered.map((b) => [
       b.user.name, b.user.email, b.package.title,
-      new Date(b.travelDate).toLocaleDateString(),
-      new Date(b.createdAt).toLocaleDateString(),
-      String(b.guests), `$${b.totalPrice}`, b.status,
+      formatDayShort(b.travelDate),
+      formatDayShort(b.createdAt),
+      String(b.guests), formatMoney(b.totalPrice), b.status,
     ]);
     exportCsvFile(headers, rows, "bookings.csv");
   }
@@ -166,10 +168,10 @@ export default function AdminBookingsPage() {
                         </div>
                       </TableCell>
                       <TableCell className="max-w-[150px] truncate">{b.package.title}</TableCell>
-                      <TableCell>{new Date(b.travelDate).toLocaleDateString()}</TableCell>
+                      <TableCell>{formatDayShort(b.travelDate)}</TableCell>
                       <TableCell className="text-muted-foreground text-sm">{new Date(b.createdAt).toLocaleDateString()}</TableCell>
                       <TableCell>{b.guests}</TableCell>
-                      <TableCell>${b.totalPrice}</TableCell>
+                      <TableCell>{formatMoney(b.totalPrice)}</TableCell>
                       <TableCell>
                         <Badge variant={bookingStatusVariant(b.status)}>
                           {bookingStatusLabel(b.status)}
@@ -229,7 +231,7 @@ export default function AdminBookingsPage() {
                 </div>
                 <div>
                   <p className="text-muted-foreground">Travel Date</p>
-                  <p className="font-medium">{new Date(detailBooking.travelDate).toLocaleDateString()}</p>
+                  <p className="font-medium">{formatDayShort(detailBooking.travelDate)}</p>
                 </div>
                 <div>
                   <p className="text-muted-foreground">Booked On</p>
@@ -241,7 +243,7 @@ export default function AdminBookingsPage() {
                 </div>
                 <div>
                   <p className="text-muted-foreground">Total</p>
-                  <p className="font-medium">${detailBooking.totalPrice}</p>
+                  <p className="font-medium">{formatMoney(detailBooking.totalPrice)}</p>
                 </div>
               </div>
 

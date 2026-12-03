@@ -1,5 +1,6 @@
 import { Navbar } from "@/components/client/navbar";
 import { Footer } from "@/components/client/footer";
+import { ChatWidget } from "@/components/client/chat-widget";
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -9,6 +10,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       <div className="pb-[env(safe-area-inset-bottom)]">
       <Footer />
       </div>
+      <ChatWidget />
     </div>
   );
 }

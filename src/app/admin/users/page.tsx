@@ -11,6 +11,8 @@ import { Loader2, Shield, ShieldOff, Download, Eye } from "lucide-react";
 import { Stars } from "@/components/ui/stars";
 import { exportCsv as exportCsvFile } from "@/lib/csv";
 import { bookingStatusVariant, bookingStatusLabel } from "@/lib/booking-status";
+import { formatMoney } from "@/lib/utils";
+import { formatDayShort } from "@/lib/date";
 
 interface UserBooking {
   id: string;
@@ -212,10 +214,10 @@ export default function AdminUsersPage() {
                       <div key={b.id} className="flex items-center justify-between text-sm border rounded-lg p-3">
                         <div>
                           <p className="font-medium">{b.package.title}</p>
-                          <p className="text-xs text-muted-foreground">{new Date(b.travelDate).toLocaleDateString()} · {b.guests} guests</p>
+                          <p className="text-xs text-muted-foreground">{formatDayShort(b.travelDate)} · {b.guests} guests</p>
                         </div>
                         <div className="text-right">
-                          <p className="font-medium">${b.totalPrice}</p>
+                          <p className="font-medium">{formatMoney(b.totalPrice)}</p>
                           <Badge variant={bookingStatusVariant(b.status)} className="text-xs">
                             {bookingStatusLabel(b.status)}
                           </Badge>

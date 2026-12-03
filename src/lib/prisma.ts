@@ -1,5 +1,9 @@
 import { PrismaPg } from "@prisma/adapter-pg";
+import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import { PrismaClient } from "@/generated/prisma/client";
+
+// Node aborts each IPv4 attempt after 250ms; Neon's handshake takes ~350ms from here.
+setDefaultAutoSelectFamilyAttemptTimeout(1000);
 
 const databaseUrl = process.env.DATABASE_URL;
 

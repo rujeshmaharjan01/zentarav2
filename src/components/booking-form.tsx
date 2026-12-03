@@ -16,6 +16,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Check, Minus, Plus, CalendarIcon, ChevronLeft, ChevronRight, MapPin } from "lucide-react";
 import { toast } from "sonner";
+import { toDayString } from "@/lib/date";
+import { formatMoney } from "@/lib/utils";
 
 interface BookingFormProps {
   packageId: string;
@@ -33,7 +35,7 @@ interface Availability {
 
 export function BookingForm({ packageId, packageName, packageDestination, price, maxGroupSize = 20 }: BookingFormProps) {
   const router = useRouter();
-  const { data: session } = useSession();
+  const { data: session, isPending } = useSession();
 
   // Step
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -68,9 +70,8 @@ export function BookingForm({ packageId, packageName, packageDestination, price,
 
   // Fetch availability when date changes
   useEffect(() => {
-    if (!date) { setAvailability(null); return; }
-    setAvailLoading(true);
-    const dateStr = date.toISOString().slice(0, 10);
+    if (!date) return;
+    const dateStr = toDayString(date);
     fetch(`/api/packages/${packageId}/availability?date=${dateStr}`)
       .then((r) => r.json())
       .then((data: Availability) => setAvailability(data))
@@ -85,8 +86,16 @@ export function BookingForm({ packageId, packageName, packageDestination, price,
   const canProceedStep1 = date && !guestsExceed && dateAvailable !== false;
 
   function nextStep() {
-    if (step === 1 && canProceedStep1) setStep(2);
-    else if (step === 2 && name.trim() && email.trim() && phone.trim()) setStep(3);
+    if (step === 1 && canProceedStep1) {
+      if (isPending) return;
+      if (!session) {
+        router.push(`/sign-in?next=${encodeURIComponent(`/packages/${packageId}`)}`);
+        return;
+      }
+      setStep(2);
+    } else if (step === 2 && name.trim() && email.trim() && phone.trim()) {
+      setStep(3);
+    }
   }
 
   function prevStep() {
@@ -106,7 +115,7 @@ export function BookingForm({ packageId, packageName, packageDestination, price,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           packageId,
-          travelDate: date.toISOString(),
+          travelDate: toDayString(date),
           guests,
           name: name.trim() || undefined,
           email: email.trim() || undefined,
@@ -120,7 +129,7 @@ export function BookingForm({ packageId, packageName, packageDestination, price,
         throw new Error(data.error || "Failed to create booking");
       }
 
-      toast.success("Booking created!", { description: "Check your email for confirmation." });
+      toast.success("Booking received!", { description: "We'll email you once it's confirmed." });
       router.push("/dashboard");
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Something went wrong";
@@ -135,7 +144,7 @@ export function BookingForm({ packageId, packageName, packageDestination, price,
     <div className="rounded-xl border bg-card text-card-foreground shadow-sm">
       <div className="p-5 border-b">
         <div className="flex items-baseline gap-2">
-          <span className="text-2xl font-bold">${price}</span>
+          <span className="text-2xl font-bold">{formatMoney(price)}</span>
           <span className="text-sm text-muted-foreground">per person</span>
         </div>
       </div>
@@ -177,7 +186,7 @@ export function BookingForm({ packageId, packageName, packageDestination, price,
                     <CalendarIcon className="h-4 w-4 opacity-50" />
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar mode="single" selected={date} onSelect={(day) => { setDate(day); setCalendarOpen(false); }} disabled={(d) => d < new Date()} />
+                    <Calendar mode="single" selected={date} onSelect={(day) => { setDate(day); setAvailability(null); setAvailLoading(!!day); setCalendarOpen(false); }} disabled={(d) => d < new Date()} />
                   </PopoverContent>
                 </Popover>
               </div>
@@ -218,13 +227,16 @@ export function BookingForm({ packageId, packageName, packageDestination, price,
               <div className="pt-3 border-t">
                 <div className="flex justify-between font-semibold">
                   <span>Total</span>
-                  <span>${totalPrice}</span>
+                  <span>{formatMoney(totalPrice)}</span>
                 </div>
               </div>
 
               <Button type="button" className="w-full" size="lg" disabled={!canProceedStep1} onClick={nextStep}>
                 Next <ChevronRight className="h-4 w-4 ml-1" />
               </Button>
+              {!session && !isPending && (
+                <p className="text-center text-xs text-muted-foreground">You&apos;ll be asked to sign in before booking.</p>
+              )}
             </div>
           )}
 
@@ -297,8 +309,8 @@ export function BookingForm({ packageId, packageName, packageDestination, price,
                     </div>
                     <div className="text-right">
                       <p className="text-muted-foreground">Total</p>
-                      <p className="text-lg font-bold">${totalPrice}</p>
-                      <p className="text-xs text-muted-foreground">${price} × {guests}</p>
+                      <p className="text-lg font-bold">{formatMoney(totalPrice)}</p>
+                      <p className="text-xs text-muted-foreground">{formatMoney(price)} × {guests}</p>
                     </div>
                   </div>
                   {specialRequests && (

@@ -52,8 +52,9 @@ export default async function HomePage() {
         include: { user: { select: { name: true } }, package: { select: { title: true } } },
       }),
     ]);
-  } catch {
-    // ponytail: DB unavailable at build time on Vercel — fills in at runtime
+  } catch (e) {
+    // ponytail: Vercel builds without DB access render empty; runtime outages must surface.
+    if (process.env.NEXT_PHASE !== "phase-production-build") throw e;
   }
 
   return (

@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/admin-auth";
+import { requireAdmin, ImageUrlSchema, OptionalImageUrlSchema } from "@/lib/admin-auth";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -7,14 +7,14 @@ const DestinationSchema = z.object({
   slug: z.string().min(1).regex(/^[a-z0-9-]+$/, "Slug must be lowercase alphanumeric with hyphens"),
   name: z.string().min(1),
   description: z.string().min(1),
-  image: z.string().url(),
-  heroImage: z.string().url().optional().nullable(),
+  image: ImageUrlSchema,
+  heroImage: OptionalImageUrlSchema,
   continent: z.string().default("Asia"),
   highlights: z.array(z.string()).default([]),
   bestTime: z.string().min(1),
   travelTips: z.string().default(""),
-  places: z.array(z.object({ name: z.string(), description: z.string(), image: z.string() })).default([]),
-  gallery: z.array(z.string()).default([]),
+  places: z.array(z.object({ name: z.string(), description: z.string(), image: ImageUrlSchema })).default([]),
+  gallery: z.array(ImageUrlSchema).default([]),
   featured: z.boolean().default(false),
   order: z.number().int().default(0),
 });
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
 
   const parsed = DestinationSchema.safeParse(await request.json());
   if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.flatten().fieldErrors }, { status: 400 });
+    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid destination" }, { status: 400 });
   }
 
   try {

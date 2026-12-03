@@ -5,6 +5,7 @@ import { Package, CalendarDays, DollarSign, Users, Trophy } from "lucide-react";
 import { RevenueChart, BookingsByPackage, RevenueByCategory } from "@/components/admin/charts";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatMoney } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ async function StatsCards() {
     prisma.package.count(),
     prisma.booking.count(),
     prisma.user.count(),
-    prisma.booking.aggregate({ _sum: { totalPrice: true }, where: { status: { not: "cancelled" } } }),
+    prisma.booking.aggregate({ _sum: { totalPrice: true }, where: { status: { in: ["confirmed", "completed"] } } }),
   ]);
 
   const revenue = revenueResult._sum.totalPrice || 0;
@@ -23,7 +24,7 @@ async function StatsCards() {
     { title: "Total Packages", value: totalPackages, icon: Package },
     { title: "Total Bookings", value: totalBookings, icon: CalendarDays },
     { title: "Total Users", value: totalUsers, icon: Users },
-    { title: "Revenue", value: `$${revenue.toLocaleString()}`, icon: DollarSign },
+    { title: "Revenue", value: formatMoney(revenue), icon: DollarSign },
   ];
 
   return (
@@ -50,7 +51,7 @@ async function RevenueByMonth() {
   const rows = await prisma.$queryRaw<{ month: string; revenue: number }[]>`
     SELECT to_char("createdAt", 'YYYY-MM') as month, SUM("totalPrice") as revenue
     FROM "Booking"
-    WHERE "status" != 'cancelled' AND "createdAt" >= ${twelveMonthsAgo}
+    WHERE "status" IN ('confirmed', 'completed') AND "createdAt" >= ${twelveMonthsAgo}
     GROUP BY month
     ORDER BY month
   `;
@@ -87,7 +88,7 @@ async function RevenueByCategoryChart() {
   const raw = await prisma.booking.groupBy({
     by: ["packageId"],
     _sum: { totalPrice: true },
-    where: { status: { not: "cancelled" } },
+    where: { status: { in: ["confirmed", "completed"] } },
   });
 
   const packages = await prisma.package.findMany({
@@ -141,7 +142,7 @@ async function RecentBookings() {
                   <Progress value={statusProgress[b.status] ?? 0} className="h-1.5 mt-2" />
                 </div>
                 <div className="text-right shrink-0">
-                  <p className="font-medium">${b.totalPrice}</p>
+                  <p className="font-medium">{formatMoney(b.totalPrice)}</p>
                   <p className="text-sm text-muted-foreground">{b.status}</p>
                 </div>
               </div>
@@ -162,7 +163,7 @@ async function TopPackages() {
     by: ["packageId"],
     _sum: { totalPrice: true },
     _count: true,
-    where: { status: { not: "cancelled" } },
+    where: { status: { in: ["confirmed", "completed"] } },
     orderBy: { _sum: { totalPrice: "desc" } },
     take: 5,
   });
@@ -208,7 +209,7 @@ async function TopPackages() {
                     <span className="text-xs text-muted-foreground capitalize">({d.category})</span>
                   </div>
                   <div className="text-right shrink-0">
-                    <span className="font-medium">${d.revenue.toLocaleString()}</span>
+                    <span className="font-medium">{formatMoney(d.revenue)}</span>
                     <span className="text-muted-foreground ml-1 text-xs">({d.bookings})</span>
                   </div>
                 </div>

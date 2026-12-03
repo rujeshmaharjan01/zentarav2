@@ -20,13 +20,13 @@ interface Booking {
     imageUrl?: string | null;
     destinationRel: { name: string } | null;
   };
+  hasReview?: boolean;
 }
 
 export default function DashboardPage() {
   const router = useRouter();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
-  const [reviewedIds, setReviewedIds] = useState<Set<string>>(new Set());
 
   const fetchBookings = useCallback(async () => {
     try {
@@ -43,28 +43,6 @@ export default function DashboardPage() {
   useEffect(() => {
     fetchBookings();
   }, [fetchBookings]);
-
-  useEffect(() => {
-    if (bookings.length === 0) return;
-    const confirmedOrCompleted = bookings.filter(
-      (b) => b.status === "confirmed" || b.status === "completed"
-    );
-    if (confirmedOrCompleted.length === 0) return;
-
-    Promise.all(
-      confirmedOrCompleted.map((b) =>
-        fetch(`/api/reviews?packageId=${b.package.id}`)
-          .then((r) => r.json())
-          .then((reviews: Array<{ userId?: string }>) => {
-            const hasReviewed = reviews.some((r) => r.userId);
-            return hasReviewed ? b.id : null;
-          })
-          .catch(() => null)
-      )
-    ).then((ids) => {
-      setReviewedIds(new Set(ids.filter(Boolean) as string[]));
-    });
-  }, [bookings]);
 
   function handleCancelled() {
     fetchBookings();
@@ -112,7 +90,7 @@ export default function DashboardPage() {
           {bookings.map((booking) => (
             <BookingCard
               key={booking.id}
-              booking={{ ...booking, hasReview: reviewedIds.has(booking.id) }}
+              booking={booking}
               onCancelled={handleCancelled}
               onReviewSubmitted={handleReviewSubmitted}
             />

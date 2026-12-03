@@ -1,5 +1,7 @@
+import { SITE_URL } from "@/lib/site";
+
 interface JsonLdProps {
-  data: Record<string, any>;
+  data: Record<string, unknown>;
 }
 
 export function JsonLd({ data }: JsonLdProps) {
@@ -18,8 +20,8 @@ export function OrganizationJsonLd() {
         "@context": "https://schema.org",
         "@type": "TravelAgency",
         name: "Zentara Travels",
-        url: "https://zentaratravels.com",
-        logo: "https://zentaratravels.com/zentaraLogo.svg",
+        url: SITE_URL,
+        logo: `${SITE_URL}/zentaraLogo.svg`,
         description: "Nepal's premier trekking and tour company offering guided treks to Everest Base Camp, Annapurna Circuit, and more.",
         address: {
           "@type": "PostalAddress",

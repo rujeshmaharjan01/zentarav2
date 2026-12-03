@@ -46,7 +46,8 @@ export function AuthForm({ mode }: AuthFormProps) {
       setSignedUp(true);
       setLoading(false);
     } else {
-      router.push("/dashboard");
+      const next = new URLSearchParams(window.location.search).get("next");
+      router.push(next?.startsWith("/") ? next : "/dashboard");
     }
   }
 

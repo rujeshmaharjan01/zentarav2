@@ -33,6 +33,7 @@ export function ContactForm({ className }: { className?: string }) {
 
   return (
     <form onSubmit={handleSubmit} className={className}>
+      <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
       <div className="grid sm:grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label htmlFor="contact-name">Name</Label>

@@ -1,12 +1,14 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession, authClient } from "@/lib/auth-client";
+import type { ChatThreadDto } from "@/lib/chat";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { SidebarProvider, Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar";
-import { LayoutDashboard, Package, CalendarDays, Users, Star, MapPin } from "lucide-react";
+import { LayoutDashboard, Package, CalendarDays, Users, Star, MapPin, MessageCircle } from "lucide-react";
 import LogoImage from "@/components/logo";
 import { usePathname } from "next/navigation";
 
@@ -17,9 +19,10 @@ const adminLinks = [
   { href: "/admin/bookings", label: "Bookings", icon: CalendarDays },
   { href: "/admin/users", label: "Users", icon: Users },
   { href: "/admin/reviews", label: "Reviews", icon: Star },
+  { href: "/admin/chat", label: "Chat", icon: MessageCircle },
 ];
 
-function AdminSidebarNav() {
+function AdminSidebarNav({ chatUnread }: { chatUnread: number }) {
   const pathname = usePathname();
 
   return (
@@ -39,6 +42,9 @@ function AdminSidebarNav() {
                 <SidebarMenuButton isActive={isActive} render={<a href={link.href} />}>
                   <link.icon className="h-4 w-4" />
                   <span>{link.label}</span>
+                  {link.href === "/admin/chat" && chatUnread > 0 && (
+                    <Badge className="ml-auto h-5 min-w-5 justify-center px-1 text-[10px]">{chatUnread}</Badge>
+                  )}
                 </SidebarMenuButton>
               </SidebarMenuItem>
             );
@@ -87,9 +93,33 @@ function AdminTopbar({ role }: { role: string }) {
 }
 
 export default function AdminShell({ children, role }: { children: React.ReactNode; role: string }) {
+  const [chatUnread, setChatUnread] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const res = await fetch("/api/admin/chat", { cache: "no-store" });
+        if (!res.ok) return;
+        const data: ChatThreadDto[] = await res.json();
+        if (active) setChatUnread(data.reduce((sum, thread) => sum + thread.unread, 0));
+      } catch {
+        // Keep the last known count on a transient network error.
+      }
+    }
+
+    const initial = setTimeout(load, 0);
+    const interval = setInterval(load, 15000);
+    return () => {
+      active = false;
+      clearTimeout(initial);
+      clearInterval(interval);
+    };
+  }, []);
+
   return (
     <SidebarProvider>
-      <AdminSidebarNav />
+      <AdminSidebarNav chatUnread={chatUnread} />
       <SidebarInset>
         <AdminTopbar role={role} />
         <main className="flex-1 overflow-y-auto p-4 lg:p-6">{children}</main>

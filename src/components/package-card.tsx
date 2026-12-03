@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
 import { Star } from "lucide-react";
+import { formatMoney } from "@/lib/utils";
 
 interface PackageCardProps {
   id: string;
@@ -79,7 +80,7 @@ export function PackageCard({ id, title, destination, price, duration, imageUrl,
           {/* Price */}
           <div className="mt-2 flex items-baseline justify-between">
             <p className="text-sm xl:text-base">
-              <span className="font-bold text-base xl:text-lg">${price.toLocaleString()}</span>
+              <span className="font-bold text-base xl:text-lg">{formatMoney(price)}</span>
               <span className="text-muted-foreground font-normal text-xs xl:text-sm"> / person</span>
             </p>
             <p className="text-xs xl:text-sm text-muted-foreground">{duration} {duration === 1 ? "day" : "days"}</p>

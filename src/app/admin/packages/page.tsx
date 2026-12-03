@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Plus, Loader2 } from "lucide-react";
+import { formatMoney } from "@/lib/utils";
 
 interface Package {
   id: string;
@@ -87,7 +88,7 @@ export default function AdminPackagesPage() {
                     <TableRow key={pkg.id}>
                       <TableCell className="font-medium">{pkg.title}</TableCell>
                       <TableCell>{pkg.destinationRel?.name ?? ""}</TableCell>
-                      <TableCell>${pkg.price}</TableCell>
+                      <TableCell>{formatMoney(pkg.price)}</TableCell>
                       <TableCell>{pkg.duration} days</TableCell>
                       <TableCell>{pkg._count.bookings}</TableCell>
                       <TableCell>

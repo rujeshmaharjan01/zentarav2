@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { dayWindow, parseDay } from "@/lib/date";
 import { NextResponse } from "next/server";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -10,23 +11,26 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     return NextResponse.json({ error: "date query param required" }, { status: 400 });
   }
 
+  let day: Date;
+  try {
+    day = parseDay(dateStr);
+  } catch {
+    return NextResponse.json({ error: "Invalid date" }, { status: 400 });
+  }
+
   const pkg = await prisma.package.findUnique({ where: { id }, select: { maxGroupSize: true } });
   if (!pkg) {
     return NextResponse.json({ error: "Package not found" }, { status: 404 });
   }
 
-  const date = new Date(dateStr);
-  const startOfDay = new Date(date);
-  startOfDay.setHours(0, 0, 0, 0);
-  const endOfDay = new Date(date);
-  endOfDay.setHours(23, 59, 59, 999);
+  const { start, end } = dayWindow(day);
 
   const result = await prisma.booking.aggregate({
     _sum: { guests: true },
     where: {
       packageId: id,
       status: { not: "cancelled" },
-      travelDate: { gte: startOfDay, lte: endOfDay },
+      travelDate: { gte: start, lte: end },
     },
   });
 

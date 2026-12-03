@@ -19,10 +19,13 @@ export async function sendMail({
   subject: string;
   html: string;
 }) {
-  // ponytail: silent fail in dev, throw in prod
+  // ponytail: skip mail in dev, fail loudly in production instead of pretending it sent.
   if (!process.env.SMTP_HOST) {
-    console.log("[mail] SMTP not configured, skipping:", subject);
-    return;
+    if (process.env.NODE_ENV !== "production") {
+      console.log("[mail] SMTP not configured, skipping:", subject);
+      return;
+    }
+    throw new Error("SMTP_HOST is not configured");
   }
   await transporter.sendMail({
     from: process.env.SMTP_FROM || process.env.SMTP_USER,

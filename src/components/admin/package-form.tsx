@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, useEffect } from "react";
+import { useState, useEffect } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
@@ -91,7 +91,7 @@ function makeInitial(data?: PackageFormProps["initialData"]): PackageFormState {
 
 export function PackageForm({ initialData, mode, packageId }: PackageFormProps) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const [isPending, setIsPending] = useState(false);
   const [form, setForm] = useState(makeInitial(initialData));
   const [openDays, setOpenDays] = useState<Set<number>>(new Set([0]));
   const [touched, setTouched] = useState<Set<string>>(new Set());
@@ -186,6 +186,7 @@ export function PackageForm({ initialData, mode, packageId }: PackageFormProps) 
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (isPending) return;
     setTouched(new Set(["title", "destinationId", "description", "price", "duration"]));
 
     const body = {
@@ -219,18 +220,25 @@ export function PackageForm({ initialData, mode, packageId }: PackageFormProps) 
       : `/api/admin/packages/${packageId}`;
     const method = mode === "create" ? "POST" : "PUT";
 
-    const res = await fetch(url, {
-      method,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    setIsPending(true);
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
 
-    if (res.ok) {
-      toast.success(mode === "create" ? "Package created!" : "Package updated!");
-      router.push("/admin/packages");
-      router.refresh();
-    } else {
+      if (res.ok) {
+        toast.success(mode === "create" ? "Package created!" : "Package updated!");
+        router.push("/admin/packages");
+        router.refresh();
+      } else {
+        toast.error("Failed to save package");
+      }
+    } catch {
       toast.error("Failed to save package");
+    } finally {
+      setIsPending(false);
     }
   }
 

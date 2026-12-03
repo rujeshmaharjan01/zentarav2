@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
 import { isPrismaError } from "@/lib/admin-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -15,21 +15,28 @@ export async function GET(request: NextRequest) {
   if (!packageId) {
     return NextResponse.json({ error: "packageId required" }, { status: 400 });
   }
-  const reviews = await prisma.review.findMany({
-    where: { packageId },
-    include: { user: { select: { name: true } } },
-    orderBy: { createdAt: "desc" },
-  });
-  return NextResponse.json(reviews);
+
+  const take = Math.min(Math.max(Number(request.nextUrl.searchParams.get("take")) || 10, 1), 50);
+  const skip = Math.max(Number(request.nextUrl.searchParams.get("skip")) || 0, 0);
+  const where = { packageId };
+
+  const [reviews, total, agg] = await Promise.all([
+    prisma.review.findMany({
+      where,
+      include: { user: { select: { name: true } } },
+      orderBy: { createdAt: "desc" },
+      take,
+      skip,
+    }),
+    prisma.review.count({ where }),
+    prisma.review.aggregate({ where, _avg: { rating: true } }),
+  ]);
+
+  return NextResponse.json({ reviews, total, average: agg._avg.rating ?? 0 });
 }
 
 export async function POST(request: NextRequest) {
-  let session;
-  try {
-    session = await auth.api.getSession({ headers: request.headers });
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const session = await getSession(request.headers);
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -41,28 +48,47 @@ export async function POST(request: NextRequest) {
 
   const { packageId, rating, comment } = parsed.data;
 
+  const booking = await prisma.booking.findFirst({
+    where: {
+      userId: session.user.id,
+      packageId,
+      status: { in: ["confirmed", "completed"] },
+    },
+    select: { id: true },
+  });
+  if (!booking) {
+    return NextResponse.json({ error: "Only travelers with a confirmed booking can review this package" }, { status: 403 });
+  }
+
   try {
-    const review = await prisma.review.create({
-      data: {
-        userId: session.user.id,
-        packageId,
-        rating,
-        comment: comment || null,
-      },
-    });
+    const review = await prisma.$transaction(async (tx) => {
+      // Serialize rating recalculation so concurrent reviews cannot overwrite each other.
+      await tx.$queryRaw`SELECT id FROM "Package" WHERE id = ${packageId} FOR UPDATE`;
 
-    const agg = await prisma.review.aggregate({
-      where: { packageId },
-      _avg: { rating: true },
-      _count: true,
-    });
+      const review = await tx.review.create({
+        data: {
+          userId: session.user.id,
+          packageId,
+          rating,
+          comment: comment || null,
+        },
+      });
 
-    await prisma.package.update({
-      where: { id: packageId },
-      data: {
-        rating: agg._avg.rating || 5,
-        reviewCount: agg._count,
-      },
+      const agg = await tx.review.aggregate({
+        where: { packageId },
+        _avg: { rating: true },
+        _count: true,
+      });
+
+      await tx.package.update({
+        where: { id: packageId },
+        data: {
+          rating: agg._avg.rating ?? 5,
+          reviewCount: agg._count,
+        },
+      });
+
+      return review;
     });
 
     return NextResponse.json(review, { status: 201 });

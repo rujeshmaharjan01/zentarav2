@@ -2,6 +2,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
+import { formatMoney } from "@/lib/utils";
 
 const COLORS = ["#01aeef", "#f59e0b", "#10b981", "#ef4444", "#8b5cf6", "#ec4899"];
 
@@ -23,7 +24,7 @@ export function RevenueChart({ data }: RevenueChartProps) {
             <BarChart data={data}>
               <XAxis dataKey="month" tick={{ fontSize: 12 }} />
               <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => `$${v}`} />
-              <Tooltip formatter={(v) => [`$${Number(v ?? 0).toLocaleString()}`, "Revenue"]} />
+              <Tooltip formatter={(v) => [formatMoney(Number(v ?? 0)), "Revenue"]} />
               <Bar dataKey="revenue" fill="#01aeef" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
@@ -83,7 +84,7 @@ export function RevenueByCategory({ data }: RevenueByCategoryProps) {
                     <Cell key={i} fill={COLORS[i % COLORS.length]} />
                   ))}
                 </Pie>
-                <Tooltip formatter={(v) => `$${Number(v ?? 0).toLocaleString()}`} />
+                <Tooltip formatter={(v) => formatMoney(Number(v ?? 0))} />
               </PieChart>
             </ResponsiveContainer>
             <div className="space-y-2">
@@ -91,7 +92,7 @@ export function RevenueByCategory({ data }: RevenueByCategoryProps) {
                 <div key={item.name} className="flex items-center gap-2 text-sm">
                   <span className="h-3 w-3 rounded-full shrink-0" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
                   <span className="text-muted-foreground">{item.name}</span>
-                  <span className="font-medium ml-auto">${item.value.toLocaleString()}</span>
+                  <span className="font-medium ml-auto">{formatMoney(item.value)}</span>
                 </div>
               ))}
             </div>

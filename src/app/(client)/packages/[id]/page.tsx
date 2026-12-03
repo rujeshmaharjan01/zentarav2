@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
 import { headers } from "next/headers";
 import { Badge } from "@/components/ui/badge";
 import { SectionNav } from "@/components/package-detail/section-nav";
@@ -16,6 +16,7 @@ import { ImageGallery } from "@/components/package-detail/image-gallery";
 import { Reviews } from "@/components/package-detail/reviews";
 import { ShareButtons } from "@/components/package-detail/share-buttons";
 import { MobileBookingDrawer } from "@/components/mobile-booking-drawer";
+import { SITE_URL } from "@/lib/site";
 import { Shield, CreditCard, Clock } from "lucide-react";
 import {
   Breadcrumb,
@@ -76,7 +77,7 @@ export default async function PackageDetailPage({
       where: { id },
       include: { destinationRel: { select: { name: true } } },
     }),
-    auth.api.getSession({ headers: await headers() }),
+    getSession(await headers()),
   ]);
 
   if (!pkg) notFound();
@@ -90,7 +91,7 @@ export default async function PackageDetailPage({
       <TouristTripJsonLd
         name={pkg.title}
         description={pkg.description}
-        url={`${process.env.NEXT_PUBLIC_APP_URL}/packages/${pkg.id}`}
+        url={`${SITE_URL}/packages/${pkg.id}`}
         image={pkg.imageUrl || undefined}
         price={pkg.price}
         duration={`${pkg.duration}`}
@@ -156,7 +157,7 @@ export default async function PackageDetailPage({
                   </h1>
                   <ShareButtons
                     title={pkg.title}
-                    url={`${process.env.NEXT_PUBLIC_APP_URL}/packages/${pkg.id}`}
+                    url={`${SITE_URL}/packages/${pkg.id}`}
                   />
                 </div>
                 <TripStats
@@ -294,7 +295,7 @@ export default async function PackageDetailPage({
                 </div>
                 <div className="flex items-center gap-2 text-sm">
                   <Clock className="h-4 w-4 text-primary shrink-0" />
-                  <span>Instant confirmation</span>
+                  <span>Confirmation by email within 24 hours</span>
                 </div>
               </div>
             </div>

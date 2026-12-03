@@ -10,7 +10,8 @@ import { MapPin, Calendar, Users, ExternalLink, Star, XCircle } from "lucide-rea
 import { Spinner } from "@/components/ui/spinner";
 import { ReviewDialog } from "./review-dialog";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
+import { cn, formatMoney } from "@/lib/utils";
+import { formatDayShort } from "@/lib/date";
 import { bookingStatusVariant, bookingStatusLabel } from "@/lib/booking-status";
 
 interface Booking {
@@ -89,7 +90,7 @@ export function BookingCard({ booking, onCancelled, onReviewSubmitted }: Booking
           </div>
           <div className="flex items-center gap-2 text-muted-foreground">
             <Calendar className="h-3.5 w-3.5" />
-            {new Date(booking.travelDate).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}
+            {formatDayShort(booking.travelDate)}
           </div>
           <div className="flex items-center gap-2 text-muted-foreground">
             <Users className="h-3.5 w-3.5" />
@@ -104,7 +105,7 @@ export function BookingCard({ booking, onCancelled, onReviewSubmitted }: Booking
         </div>
 
         <div className="pt-2 border-t flex items-center justify-between">
-          <span className="font-semibold">${booking.totalPrice}</span>
+          <span className="font-semibold">{formatMoney(booking.totalPrice)}</span>
           <span className="text-xs text-muted-foreground">
             Booked {new Date(booking.createdAt).toLocaleDateString()}
           </span>
