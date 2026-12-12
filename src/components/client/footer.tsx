@@ -55,7 +55,9 @@ function SocialIcon({ icon }: { icon: "instagram" | "facebook" | "x" | "youtube"
 }
 
 export async function Footer() {
-  const destRecords = await prisma.destination.findMany({ orderBy: { order: "asc" }, select: { slug: true, name: true } });
+  const destRecords = await prisma.destination
+    .findMany({ orderBy: { order: "asc" }, select: { slug: true, name: true } })
+    .catch(() => []);
   const destinations = destRecords.map((d) => ({ label: d.name, href: `/destinations/${d.slug}` }));
 
   return (

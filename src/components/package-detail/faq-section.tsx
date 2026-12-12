@@ -30,7 +30,7 @@ const faqCategories = [
   {
     category: "Cost & Payment",
     questions: [
-      { q: "What is included in the trek price?", a: "Guide, permits, accommodation, meals on the trek, and transportation as per itinerary are included. Porter service can be added during booking." },
+      { q: "What is included in the trip cost?", a: "Guide, permits, accommodation, meals on the trek, and transportation as per itinerary are included. Porter service can be added during booking." },
       { q: "How much extra money should I carry?", a: "Budget $15-20 per day in Nepali Rupees for drinks, snacks, hot showers, Wi-Fi, and device charging. Carry cash — no ATMs on the trail." },
     ],
   },

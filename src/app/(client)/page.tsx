@@ -3,9 +3,16 @@ import { PackageCard } from "@/components/package-card";
 import { DestinationCard } from "@/components/destination/destination-card";
 import { Stars } from "@/components/ui/stars";
 import Link from "next/link";
-import { Users, Clock, Award, Headphones } from "lucide-react";
+import {
+  Users,
+  Clock,
+  Award,
+  Headphones,
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+} from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { HeroSearch } from "@/components/hero-search";
 import { OrganizationJsonLd } from "@/components/json-ld";
 import Image from "next/image";
 import type { Metadata } from "next";
@@ -14,18 +21,51 @@ export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Zentara Travels - Nepal Tours & Trekking",
-  description: "Expert-guided treks and tours in Nepal. Everest Base Camp, Annapurna Circuit, Chitwan Safari. Book your Himalayan adventure.",
+  description:
+    "Expert-guided treks and tours in Nepal. Everest Base Camp, Annapurna Circuit, Chitwan Safari. Book your Himalayan adventure.",
   openGraph: {
     title: "Zentara Travels - Nepal Tours & Trekking",
-    description: "Expert-guided treks and tours in Nepal. Everest Base Camp, Annapurna Circuit, Chitwan Safari.",
+    description:
+      "Expert-guided treks and tours in Nepal. Everest Base Camp, Annapurna Circuit, Chitwan Safari.",
   },
 };
 
+const popularJourneys = [
+  { label: "Everest Base Camp", href: "/packages?q=Everest%20Base%20Camp" },
+  { label: "Annapurna Circuit", href: "/packages?q=Annapurna%20Circuit" },
+  { label: "Chitwan Safari", href: "/packages?q=Chitwan%20Safari" },
+  { label: "Langtang Valley", href: "/packages?q=Langtang%20Valley" },
+  { label: "Poon Hill", href: "/packages?q=Poon%20Hill" },
+];
+
 export default async function HomePage() {
-  let bestSelling: Awaited<ReturnType<typeof prisma.package.findMany<{ include: { destinationRel: { select: { name: true } } } }>>> = [];
-  let tours: Awaited<ReturnType<typeof prisma.package.findMany<{ include: { destinationRel: { select: { name: true } } } }>>> = [];
-  let destinations: (Awaited<ReturnType<typeof prisma.destination.findMany>>[number] & { _count: { packages: number } })[] = [];
-  let reviews: Awaited<ReturnType<typeof prisma.review.findMany<{ include: { user: { select: { name: true } }; package: { select: { title: true } } } }>>> = [];
+  let bestSelling: Awaited<
+    ReturnType<
+      typeof prisma.package.findMany<{
+        include: { destinationRel: { select: { name: true } } };
+      }>
+    >
+  > = [];
+  let tours: Awaited<
+    ReturnType<
+      typeof prisma.package.findMany<{
+        include: { destinationRel: { select: { name: true } } };
+      }>
+    >
+  > = [];
+  let destinations: (Awaited<
+    ReturnType<typeof prisma.destination.findMany>
+  >[number] & { _count: { packages: number } })[] = [];
+  let reviews: Awaited<
+    ReturnType<
+      typeof prisma.review.findMany<{
+        include: {
+          user: { select: { name: true } };
+          package: { select: { title: true } };
+        };
+      }>
+    >
+  > = [];
   try {
     [bestSelling, tours, destinations, reviews] = await Promise.all([
       prisma.package.findMany({
@@ -44,12 +84,17 @@ export default async function HomePage() {
         where: { featured: true },
         orderBy: { order: "asc" },
         take: 3,
-        include: { _count: { select: { packages: { where: { available: true } } } } },
+        include: {
+          _count: { select: { packages: { where: { available: true } } } },
+        },
       }),
       prisma.review.findMany({
         take: 4,
         orderBy: { createdAt: "desc" },
-        include: { user: { select: { name: true } }, package: { select: { title: true } } },
+        include: {
+          user: { select: { name: true } },
+          package: { select: { title: true } },
+        },
       }),
     ]);
   } catch (e) {
@@ -64,53 +109,119 @@ export default async function HomePage() {
       {/* Hero */}
       <section
         aria-labelledby="hero-heading"
-        className="relative min-h-dvh flex items-center justify-center overflow-hidden"
+        className="relative isolate flex min-h-[calc(100svh-4rem)] flex-col overflow-hidden bg-neutral-950"
       >
+        <Image
+          src="https://images.pexels.com/videos/35850446/pexels-photo-35850446.jpeg?auto=compress&w=1600&h=900&dpr=1"
+          alt="Himalayan peak glowing at sunset"
+          fill
+          priority
+          sizes="100vw"
+          className="object-cover"
+        />
         <video
           autoPlay
           loop
           muted
           playsInline
+          aria-hidden="true"
           poster="https://images.pexels.com/videos/35850446/pexels-photo-35850446.jpeg?auto=compress&w=600&h=400&dpr=1"
-          className="absolute inset-0 w-full h-full object-cover hidden md:block"
+          className="absolute inset-0 hidden h-full w-full object-cover md:block"
         >
           <source
             src="https://videos.pexels.com/video-files/35850446/15202819_1920_1080_30fps.mp4"
             type="video/mp4"
           />
         </video>
-        <Image
-          src="https://images.pexels.com/videos/35850446/pexels-photo-35850446.jpeg?auto=compress&w=600&h=400&dpr=1"
-          alt="Himalayan sunset panorama"
-          fill
-          priority
-          sizes="100vw"
-          className="absolute inset-0 w-full h-full object-cover md:hidden"
-        />
 
-        <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/50 to-black/40" />
-        <div className="absolute inset-x-0 top-0 h-20 bg-linear-to-b from-black/60 to-transparent" />
+        <div className="absolute inset-0 bg-linear-to-r from-black/85 via-black/50 to-black/20" />
+        <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/10 to-black/45" />
 
-        <div className="relative z-10 w-full px-4 text-center">
-          <div className="mx-auto max-w-195">
-            <h1
-              id="hero-heading"
-              className="text-white text-4xl sm:text-5xl md:text-7xl lg:text-7xl lg:whitespace-nowrap font-bold leading-tight [text-shadow:_0_2px_14px_rgb(0_0_0_/_55%)]"
-            >
-              Zentara Travels &amp; Tours
-            </h1>
-            <p className="mt-4 text-white/80 text-xl sm:text-2xl md:text-3xl lg:text-4xl font-medium [text-shadow:_0_2px_10px_rgb(0_0_0_/_45%)]">
-              Find Your Inner Journey
-            </p>
+        <div className="relative z-10 flex flex-1 items-center">
+          <div className="container mx-auto px-4 py-16 sm:px-6 md:py-24">
+            <div className="max-w-3xl">
+              <p className="flex items-center gap-3 text-xs font-medium uppercase tracking-[0.22em] text-white/70 sm:text-sm">
+                <span className="h-px w-8 bg-white/50" aria-hidden="true" />
+                Nepal
+              </p>
 
-            <HeroSearch />
+              <h1
+                id="hero-heading"
+                className="mt-6 text-balance text-5xl font-semibold leading-[0.95] tracking-tight text-white sm:text-6xl md:text-7xl xl:text-8xl [text-shadow:_0_2px_24px_rgb(0_0_0_/_35%)]"
+              >
+                Find your inner journey.
+              </h1>
+
+              <p className="mt-6 max-w-xl text-base leading-relaxed text-white/75 sm:text-lg md:text-xl">
+                Expert-guided treks and private tours across the Himalayas —
+                planned by the people who call these mountains home.
+              </p>
+
+              <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <Link
+                  href="/packages"
+                  className={buttonVariants({
+                    size: "lg",
+                    className:
+                      "group h-12  px-7 text-base text-black font-extrabold",
+                  })}
+                >
+                  Explore journeys
+                  <ArrowRight className="ml-2 h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                </Link>
+                <Link
+                  href="/contact"
+                  className={buttonVariants({
+                    variant: "outline",
+                    size: "lg",
+                    className:
+                      "h-12 border-white/30 bg-white/5 px-7 text-base text-white backdrop-blur-md hover:bg-white/15 hover:text-white",
+                  })}
+                >
+                  Plan with a local
+                </Link>
+              </div>
+
+              <ul className="mt-10 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/65">
+                {[
+                  "Govt-registered local agency",
+                  "Certified mountain guides",
+                  "24/7 on-trip support",
+                ].map((item) => (
+                  <li key={item} className="flex items-center gap-2">
+                    <Check
+                      className="h-4 w-4 text-white/45"
+                      aria-hidden="true"
+                    />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         </div>
 
-        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 animate-bounce">
-          <svg className="h-6 w-6 text-white/50" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-          </svg>
+        <div className="relative z-10 border-t border-white/10 bg-black/25 backdrop-blur-md">
+          <div className="container mx-auto flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-white/45">
+              Popular right now
+            </p>
+            <nav
+              aria-label="Popular journeys"
+              className="flex flex-wrap gap-x-5 gap-y-2"
+            >
+              {popularJourneys.map((journey) => (
+                <Link
+                  key={journey.label}
+                  href={journey.href}
+                  className="group inline-flex items-center gap-1.5 text-sm text-white/75 transition-colors hover:text-white"
+                >
+                  {journey.label}
+                  <ArrowUpRight className="h-3.5 w-3.5 text-white/40 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                </Link>
+              ))}
+            </nav>
+          </div>
         </div>
       </section>
 
@@ -175,7 +286,6 @@ export default async function HomePage() {
                   id={pkg.id}
                   title={pkg.title}
                   destination={pkg.destinationRel?.name ?? ""}
-                  price={pkg.price}
                   duration={pkg.duration}
                   imageUrl={pkg.imageUrl}
                   category={pkg.category}
@@ -200,7 +310,10 @@ export default async function HomePage() {
 
       {/* Tours */}
       {tours.length > 0 && (
-        <section aria-labelledby="tours-heading" className="py-16 md:py-24 bg-muted/50">
+        <section
+          aria-labelledby="tours-heading"
+          className="py-16 md:py-24 bg-muted/50"
+        >
           <div className="container mx-auto px-4">
             <div className="mb-8 space-y-2">
               <h2 id="tours-heading" className="text-3xl md:text-4xl font-bold">
@@ -217,7 +330,6 @@ export default async function HomePage() {
                   id={pkg.id}
                   title={pkg.title}
                   destination={pkg.destinationRel?.name ?? ""}
-                  price={pkg.price}
                   duration={pkg.duration}
                   imageUrl={pkg.imageUrl}
                   category={pkg.category}
@@ -283,9 +395,9 @@ export default async function HomePage() {
               <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10">
                 <Award className="h-6 w-6 text-primary" />
               </div>
-              <h3 className="font-semibold">Best Price Guarantee</h3>
+              <h3 className="font-semibold">Tailor-made trips</h3>
               <p className="text-sm text-muted-foreground">
-                Found a lower price? We will match it, no questions asked
+                Every itinerary is adjusted to your dates, pace, and budget
               </p>
             </div>
           </div>
@@ -325,8 +437,12 @@ export default async function HomePage() {
                       {(review.user?.name ?? "T").charAt(0).toUpperCase()}
                     </div>
                     <div>
-                      <p className="text-sm font-medium">{review.user?.name ?? "Traveler"}</p>
-                      <p className="text-xs text-muted-foreground">{review.package?.title}</p>
+                      <p className="text-sm font-medium">
+                        {review.user?.name ?? "Traveler"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {review.package?.title}
+                      </p>
                     </div>
                   </div>
                 </div>

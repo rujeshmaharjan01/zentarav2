@@ -2,13 +2,11 @@ import Link from "next/link";
 import Image from "next/image";
 import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
 import { Star } from "lucide-react";
-import { formatMoney } from "@/lib/utils";
 
 interface PackageCardProps {
   id: string;
   title: string;
   destination: string;
-  price: number;
   duration: number;
   imageUrl?: string | null;
   category?: string;
@@ -18,7 +16,7 @@ interface PackageCardProps {
   highlights?: string[];
 }
 
-export function PackageCard({ id, title, destination, price, duration, imageUrl, category, tag, rating, reviewCount, highlights }: PackageCardProps) {
+export function PackageCard({ id, title, destination, duration, imageUrl, category, tag, rating, reviewCount, highlights }: PackageCardProps) {
   const topHighlights = highlights?.slice(0, 3);
 
   return (
@@ -77,12 +75,8 @@ export function PackageCard({ id, title, destination, price, duration, imageUrl,
             </p>
           )}
 
-          {/* Price */}
-          <div className="mt-2 flex items-baseline justify-between">
-            <p className="text-sm xl:text-base">
-              <span className="font-bold text-base xl:text-lg">{formatMoney(price)}</span>
-              <span className="text-muted-foreground font-normal text-xs xl:text-sm"> / person</span>
-            </p>
+          <div className="mt-2 flex items-baseline justify-between gap-2">
+            <p className="text-sm font-medium xl:text-base">Price on request</p>
             <p className="text-xs xl:text-sm text-muted-foreground">{duration} {duration === 1 ? "day" : "days"}</p>
           </div>
         </CardContent>

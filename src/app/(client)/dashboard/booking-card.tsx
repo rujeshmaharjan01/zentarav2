@@ -105,7 +105,9 @@ export function BookingCard({ booking, onCancelled, onReviewSubmitted }: Booking
         </div>
 
         <div className="pt-2 border-t flex items-center justify-between">
-          <span className="font-semibold">{formatMoney(booking.totalPrice)}</span>
+          <span className={booking.status === "pending" ? "text-sm text-muted-foreground" : "font-semibold"}>
+            {booking.status === "pending" ? "Quote pending" : formatMoney(booking.totalPrice)}
+          </span>
           <span className="text-xs text-muted-foreground">
             Booked {new Date(booking.createdAt).toLocaleDateString()}
           </span>

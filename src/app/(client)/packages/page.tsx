@@ -2,14 +2,13 @@ import { prisma } from "@/lib/prisma";
 import { PackageCard } from "@/components/package-card";
 import { SearchForm } from "./search-form";
 import { CategoryFilter } from "./category-filter";
-import { PriceFilter } from "./price-filter";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 export const revalidate = 60;
 
-type SearchParams = Promise<{ q?: string; category?: string; minPrice?: string; maxPrice?: string }>;
+type SearchParams = Promise<{ q?: string; category?: string }>;
 
 export async function generateMetadata({ searchParams }: { searchParams: SearchParams }): Promise<Metadata> {
   const { q, category } = await searchParams;
@@ -27,14 +26,9 @@ export default async function PackagesPage({
   searchParams: Promise<{
     q?: string;
     category?: string;
-    minPrice?: string;
-    maxPrice?: string;
   }>;
 }) {
-  const { q, category, minPrice, maxPrice } = await searchParams;
-
-  const minP = minPrice ? parseInt(minPrice) : undefined;
-  const maxP = maxPrice ? parseInt(maxPrice) : undefined;
+  const { q, category } = await searchParams;
 
   const packages = await prisma.package.findMany({
     where: {
@@ -50,14 +44,6 @@ export default async function PackagesPage({
           }
         : {}),
       ...(category && category !== "all" ? { category } : {}),
-      ...(minP !== undefined || maxP !== undefined
-        ? {
-            price: {
-              ...(minP !== undefined ? { gte: minP } : {}),
-              ...(maxP !== undefined ? { lte: maxP } : {}),
-            },
-          }
-        : {}),
     },
     orderBy: { createdAt: "desc" },
     include: { destinationRel: { select: { name: true } } },
@@ -77,11 +63,8 @@ export default async function PackagesPage({
           </p>
         </div>
         <SearchForm defaultValue={q ?? ""} />
-        <Suspense fallback={<div className="flex flex-col sm:flex-row gap-4"><div className="h-10 w-48 bg-muted animate-pulse rounded-lg" /><div className="h-10 w-64 bg-muted animate-pulse rounded-lg" /></div>}>
-          <div className="flex flex-col sm:flex-row gap-4">
-            <CategoryFilter />
-            <PriceFilter />
-          </div>
+        <Suspense fallback={<div className="h-10 w-48 bg-muted animate-pulse rounded-lg" />}>
+          <CategoryFilter />
         </Suspense>
       </div>
 
@@ -106,7 +89,6 @@ export default async function PackagesPage({
               id={pkg.id}
               title={pkg.title}
               destination={pkg.destinationRel?.name ?? ""}
-              price={pkg.price}
               duration={pkg.duration}
               imageUrl={pkg.imageUrl}
               category={pkg.category}

@@ -43,7 +43,6 @@ export async function generateMetadata({
       title: true,
       description: true,
       imageUrl: true,
-      price: true,
       destinationRel: { select: { name: true } },
     },
   });
@@ -93,7 +92,6 @@ export default async function PackageDetailPage({
         description={pkg.description}
         url={`${SITE_URL}/packages/${pkg.id}`}
         image={pkg.imageUrl || undefined}
-        price={pkg.price}
         duration={`${pkg.duration}`}
       />
       <SectionNav hasItinerary={itinerary.length > 0} />
@@ -280,7 +278,6 @@ export default async function PackageDetailPage({
                 packageId={pkg.id}
                 packageName={pkg.title}
                 packageDestination={pkg.destinationRel?.name ?? ""}
-                price={pkg.price}
                 maxGroupSize={pkg.maxGroupSize}
               />
 
@@ -291,11 +288,11 @@ export default async function PackageDetailPage({
                 </div>
                 <div className="flex items-center gap-2 text-sm">
                   <CreditCard className="h-4 w-4 text-primary shrink-0" />
-                  <span>Secure payment · No hidden fees</span>
+                  <span>No payment now · No hidden fees</span>
                 </div>
                 <div className="flex items-center gap-2 text-sm">
                   <Clock className="h-4 w-4 text-primary shrink-0" />
-                  <span>Confirmation by email within 24 hours</span>
+                  <span>Tailor-made quote within 24 hours</span>
                 </div>
               </div>
             </div>
@@ -307,7 +304,6 @@ export default async function PackageDetailPage({
           packageId={pkg.id}
           packageName={pkg.title}
           packageDestination={pkg.destinationRel?.name ?? ""}
-          price={pkg.price}
           maxGroupSize={pkg.maxGroupSize}
         />
       </div>

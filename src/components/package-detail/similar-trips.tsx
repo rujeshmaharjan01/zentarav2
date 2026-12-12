@@ -24,7 +24,6 @@ export async function SimilarTrips({ category, currentId }: SimilarTripsProps) {
           id={pkg.id}
           title={pkg.title}
           destination={pkg.destinationRel?.name ?? ""}
-          price={pkg.price}
           duration={pkg.duration}
           imageUrl={pkg.imageUrl}
           category={pkg.category}

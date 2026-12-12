@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { sendMail } from "@/lib/mail";
-import { dayWindow, formatDay, parseDay } from "@/lib/date";
-import { formatMoney, roundMoney } from "@/lib/utils";
+import { formatDay, parseDay } from "@/lib/date";
+import { roundMoney } from "@/lib/utils";
 import { z } from "zod";
 
 const BookingSchema = z.object({
@@ -64,45 +64,25 @@ export async function POST(request: NextRequest) {
     } catch {
       return NextResponse.json({ error: "Invalid travel date" }, { status: 400 });
     }
-    const { start, end } = dayWindow(day);
+    const pkg = await prisma.package.findUnique({ where: { id: packageId } });
+    if (!pkg) {
+      return NextResponse.json({ error: "Package not found" }, { status: 404 });
+    }
 
-    const { booking, pkg } = await prisma.$transaction(async (tx) => {
-      // Lock the package row so two concurrent bookings cannot both pass the capacity check.
-      await tx.$queryRaw`SELECT id FROM "Package" WHERE id = ${packageId} FOR UPDATE`;
-
-      const pkg = await tx.package.findUnique({ where: { id: packageId } });
-      if (!pkg) throw new Error("Package not found");
-
-      const result = await tx.booking.aggregate({
-        _sum: { guests: true },
-        where: {
-          packageId,
-          status: { not: "cancelled" },
-          travelDate: { gte: start, lte: end },
-        },
-      });
-
-      const booked = result._sum.guests || 0;
-      if (booked + guestCount > pkg.maxGroupSize) {
-        throw new Error(`Only ${pkg.maxGroupSize - booked} spot${pkg.maxGroupSize - booked === 1 ? "" : "s"} left for this date`);
-      }
-
-      // shortcut: money stays Float, rounded to cents on write; move to Int cents or Decimal if sub-cent math appears.
-      const booking = await tx.booking.create({
-        data: {
-          userId: session.user.id,
-          packageId,
-          travelDate: day,
-          guests: guestCount,
-          totalPrice: roundMoney(pkg.price * guestCount),
-          name: name || null,
-          email: email || null,
-          phone: phone || null,
-          specialRequests: specialRequests || null,
-        },
-      });
-
-      return { booking, pkg };
+    // No capacity gate: requests are always accepted and availability is confirmed manually.
+    // shortcut: money stays Float, rounded to cents on write; move to Int cents or Decimal if sub-cent math appears.
+    const booking = await prisma.booking.create({
+      data: {
+        userId: session.user.id,
+        packageId,
+        travelDate: day,
+        guests: guestCount,
+        totalPrice: roundMoney(pkg.price * guestCount),
+        name: name || null,
+        email: email || null,
+        phone: phone || null,
+        specialRequests: specialRequests || null,
+      },
     });
 
     const toEmail = email || session.user.email;
@@ -111,13 +91,12 @@ export async function POST(request: NextRequest) {
         to: toEmail,
         subject: `Booking Received — ${pkg.title}`,
         html: `
-          <h2>We've received your booking</h2>
-          <p>Your booking is pending confirmation. We'll email you again once it is confirmed.</p>
+          <h2>We've received your request</h2>
+          <p>We'll review availability and email your tailored quote within 24 hours.</p>
           <p><strong>Package:</strong> ${pkg.title}</p>
           <p><strong>Date:</strong> ${formatDay(day)}</p>
           <p><strong>Guests:</strong> ${guestCount}</p>
-          <p><strong>Total:</strong> ${formatMoney(booking.totalPrice)}</p>
-          <p><strong>Status:</strong> Awaiting confirmation</p>
+          <p><strong>Status:</strong> Awaiting quote</p>
           <br>
           <p>For questions, reply to this email or call +977-9761506543.</p>
           <p>— Zentara Travels</p>
@@ -129,12 +108,6 @@ export async function POST(request: NextRequest) {
   } catch (e: unknown) {
     const message = e instanceof Error ? e.message : String(e);
     console.error("POST /api/bookings error:", message, e);
-    if (message === "Package not found") {
-      return NextResponse.json({ error: message }, { status: 404 });
-    }
-    if (message.includes("spot") && message.includes("left")) {
-      return NextResponse.json({ error: message }, { status: 409 });
-    }
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

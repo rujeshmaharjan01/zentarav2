@@ -130,7 +130,6 @@ export default async function DestinationPage({ params }: PageProps) {
                   id={pkg.id}
                   title={pkg.title}
                    destination={pkg.destinationRel?.name ?? ""}
-                  price={pkg.price}
                   duration={pkg.duration}
                   imageUrl={pkg.imageUrl}
                   category={pkg.category}

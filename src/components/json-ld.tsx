@@ -52,11 +52,10 @@ interface TouristTripJsonLdProps {
   description: string;
   url: string;
   image?: string;
-  price: number;
   duration: string;
 }
 
-export function TouristTripJsonLd({ name, description, url, image, price, duration }: TouristTripJsonLdProps) {
+export function TouristTripJsonLd({ name, description, url, image, duration }: TouristTripJsonLdProps) {
   return (
     <JsonLd
       data={{
@@ -71,12 +70,6 @@ export function TouristTripJsonLd({ name, description, url, image, price, durati
           "@type": "ItemList",
           numberOfItems: parseInt(duration) || 0,
           itemListElement: [],
-        },
-        offers: {
-          "@type": "Offer",
-          price,
-          priceCurrency: "USD",
-          availability: "https://schema.org/InStock",
         },
       }}
     />
