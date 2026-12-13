@@ -39,9 +39,5 @@ export const auth = betterAuth({
 });
 
 export async function getSession(headers: Headers) {
-  try {
-    return await auth.api.getSession({ headers });
-  } catch {
-    return null;
-  }
+  return auth.api.getSession({ headers });
 }

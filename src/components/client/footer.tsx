@@ -14,8 +14,8 @@ const quickLinks = [
 const socials = [
   { label: "Instagram", href: "https://www.instagram.com/zentaratravel/", icon: "instagram" as const },
   { label: "Facebook", href: "https://facebook.com/zentaratravels", icon: "facebook" as const },
-  { label: "X", href: "https://x.com/zentaratravels", icon: "x" as const },
-  { label: "YouTube", href: "https://youtube.com/@zentaratravels", icon: "youtube" as const },
+  // { label: "X", href: "https://x.com/zentaratravels", icon: "x" as const },
+  // { label: "YouTube", href: "https://youtube.com/@zentaratravels", icon: "youtube" as const },
   { label: "WhatsApp", href: "https://wa.me/9779761506543", icon: "whatsapp" as const },
 ];
 
@@ -132,12 +132,12 @@ export async function Footer() {
           </p>
 
           <div className="flex items-center gap-4">
-            <div className="flex items-center gap-1 text-xs text-muted-foreground">
+            {/* <div className="flex items-center gap-1 text-xs text-muted-foreground">
               <span className="font-medium">Secured Payment</span>
               <span className="px-1.5 py-0.5 rounded bg-muted text-[10px] font-bold">VISA</span>
               <span className="px-1.5 py-0.5 rounded bg-muted text-[10px] font-bold">MC</span>
               <span className="px-1.5 py-0.5 rounded bg-muted text-[10px] font-bold">AMEX</span>
-            </div>
+            </div> */}
 
             <div className="flex items-center gap-1">
               {socials.map((s) => (

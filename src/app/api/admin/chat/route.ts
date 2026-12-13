@@ -9,6 +9,8 @@ export async function GET(request: Request) {
   const [users, unread] = await Promise.all([
     prisma.user.findMany({
       where: { chatMessages: { some: {} } },
+      // shortcut: newest 200 users; add pagination if the inbox outgrows one screen.
+      take: 200,
       select: {
         id: true,
         name: true,

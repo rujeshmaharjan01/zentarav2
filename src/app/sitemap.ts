@@ -2,13 +2,15 @@ import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
 import { SITE_URL } from "@/lib/site";
 
+export const revalidate = 3600;
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = SITE_URL;
 
   const [packages, destinations] = await Promise.all([
     prisma.package.findMany({
       where: { available: true },
-      select: { id: true, createdAt: true },
+      select: { id: true, updatedAt: true },
     }),
     prisma.destination.findMany({
       select: { slug: true, updatedAt: true },
@@ -17,7 +19,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const packageUrls = packages.map((pkg) => ({
     url: `${baseUrl}/packages/${pkg.id}`,
-    lastModified: pkg.createdAt,
+    lastModified: pkg.updatedAt,
     changeFrequency: "weekly" as const,
     priority: 0.8,
   }));
@@ -30,11 +32,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   return [
-    { url: baseUrl, lastModified: new Date(), changeFrequency: "daily", priority: 1 },
-    { url: `${baseUrl}/packages`, lastModified: new Date(), changeFrequency: "daily", priority: 0.9 },
-    { url: `${baseUrl}/destinations`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.8 },
-    { url: `${baseUrl}/sign-in`, lastModified: new Date(), changeFrequency: "never", priority: 0.3 },
-    { url: `${baseUrl}/sign-up`, lastModified: new Date(), changeFrequency: "never", priority: 0.3 },
+    { url: baseUrl, changeFrequency: "daily", priority: 1 },
+    { url: `${baseUrl}/packages`, changeFrequency: "daily", priority: 0.9 },
+    { url: `${baseUrl}/destinations`, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${baseUrl}/sign-in`, changeFrequency: "never", priority: 0.3 },
+    { url: `${baseUrl}/sign-up`, changeFrequency: "never", priority: 0.3 },
     ...destinationUrls,
     ...packageUrls,
   ];

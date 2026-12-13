@@ -10,15 +10,15 @@ import { MapPin, Calendar, Users, ExternalLink, Star, XCircle } from "lucide-rea
 import { Spinner } from "@/components/ui/spinner";
 import { ReviewDialog } from "./review-dialog";
 import { toast } from "sonner";
-import { cn, formatMoney } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { formatDayShort } from "@/lib/date";
 import { bookingStatusVariant, bookingStatusLabel } from "@/lib/booking-status";
+import { canReviewBooking } from "@/lib/review-rules";
 
 interface Booking {
   id: string;
   travelDate: string;
   guests: number;
-  totalPrice: number;
   status: string;
   createdAt: string;
   name?: string | null;
@@ -42,7 +42,15 @@ interface BookingCardProps {
 export function BookingCard({ booking, onCancelled, onReviewSubmitted }: BookingCardProps) {
   const [cancelling, setCancelling] = useState(false);
   const canCancel = booking.status === "pending" || booking.status === "confirmed";
-  const canReview = (booking.status === "confirmed" || booking.status === "completed") && !booking.hasReview;
+  const canReview = !booking.hasReview && canReviewBooking(booking);
+  const quoteLabel =
+    booking.status === "pending"
+      ? "Quote pending"
+      : booking.status === "confirmed"
+        ? "Quote sent by email"
+        : booking.status === "completed"
+          ? "Trip completed"
+          : "Cancelled";
 
   async function handleCancel() {
     if (!window.confirm("Are you sure you want to cancel this booking? This action cannot be undone.")) return;
@@ -105,9 +113,7 @@ export function BookingCard({ booking, onCancelled, onReviewSubmitted }: Booking
         </div>
 
         <div className="pt-2 border-t flex items-center justify-between">
-          <span className={booking.status === "pending" ? "text-sm text-muted-foreground" : "font-semibold"}>
-            {booking.status === "pending" ? "Quote pending" : formatMoney(booking.totalPrice)}
-          </span>
+          <span className="text-sm text-muted-foreground">{quoteLabel}</span>
           <span className="text-xs text-muted-foreground">
             Booked {new Date(booking.createdAt).toLocaleDateString()}
           </span>

@@ -187,7 +187,17 @@ export function PackageForm({ initialData, mode, packageId }: PackageFormProps) 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (isPending) return;
-    setTouched(new Set(["title", "destinationId", "description", "price", "duration"]));
+    const required = ["title", "destinationId", "description", "price", "duration"];
+    setTouched(new Set(required));
+    if (
+      !form.title.trim() ||
+      !form.destinationId ||
+      !form.description.trim() ||
+      !(parseFloat(form.price) > 0) ||
+      !(parseInt(form.duration) > 0)
+    ) {
+      return;
+    }
 
     const body = {
       ...form,
@@ -228,15 +238,22 @@ export function PackageForm({ initialData, mode, packageId }: PackageFormProps) 
         body: JSON.stringify(body),
       });
 
-      if (res.ok) {
-        toast.success(mode === "create" ? "Package created!" : "Package updated!");
-        router.push("/admin/packages");
-        router.refresh();
-      } else {
-        toast.error("Failed to save package");
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as { error?: unknown } | null;
+        const detail = data?.error;
+        const message =
+          typeof detail === "string"
+            ? detail
+            : detail
+              ? Object.values(detail as Record<string, string[]>).flat().join(", ")
+              : "Failed to save package";
+        throw new Error(message);
       }
-    } catch {
-      toast.error("Failed to save package");
+      toast.success(mode === "create" ? "Package created!" : "Package updated!");
+      router.push("/admin/packages");
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to save package");
     } finally {
       setIsPending(false);
     }
@@ -333,7 +350,7 @@ export function PackageForm({ initialData, mode, packageId }: PackageFormProps) 
 
           {form.images.length === 0 && (
             <p className="text-sm text-muted-foreground text-center py-6">
-              No gallery images yet. Click "Add Image" to start.
+              No gallery images yet. Click &quot;Add Image&quot; to start.
             </p>
           )}
 
@@ -427,7 +444,7 @@ export function PackageForm({ initialData, mode, packageId }: PackageFormProps) 
 
           {form.itinerary.length === 0 && (
             <p className="text-sm text-muted-foreground text-center py-8">
-              No days added yet. Click "Add Day" to start building the itinerary.
+              No days added yet. Click &quot;Add Day&quot; to start building the itinerary.
             </p>
           )}
 

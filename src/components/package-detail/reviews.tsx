@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useSession } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Stars } from "@/components/ui/stars";
@@ -19,10 +20,22 @@ interface Review {
 
 interface ReviewsProps {
   packageId: string;
-  isLoggedIn: boolean;
 }
 
-export function Reviews({ packageId, isLoggedIn }: ReviewsProps) {
+interface ReviewsResponse {
+  reviews: Review[];
+  total: number;
+  average: number;
+}
+
+async function fetchReviews(packageId: string, skip: number): Promise<ReviewsResponse> {
+  const res = await fetch(`/api/reviews?packageId=${packageId}&take=${PAGE_SIZE}&skip=${skip}`);
+  return res.json();
+}
+
+export function Reviews({ packageId }: ReviewsProps) {
+  const { data: session } = useSession();
+  const isLoggedIn = !!session;
   const [reviews, setReviews] = useState<Review[]>([]);
   const [total, setTotal] = useState(0);
   const [average, setAverage] = useState(0);
@@ -33,8 +46,7 @@ export function Reviews({ packageId, isLoggedIn }: ReviewsProps) {
   const [submitting, setSubmitting] = useState(false);
 
   const loadReviews = useCallback(async (skip: number) => {
-    const res = await fetch(`/api/reviews?packageId=${packageId}&take=${PAGE_SIZE}&skip=${skip}`);
-    const data = await res.json();
+    const data = await fetchReviews(packageId, skip);
     setReviews((prev) => (skip ? [...prev, ...data.reviews] : data.reviews));
     setTotal(data.total);
     setAverage(data.average);
@@ -42,8 +54,21 @@ export function Reviews({ packageId, isLoggedIn }: ReviewsProps) {
   }, [packageId]);
 
   useEffect(() => {
-    loadReviews(0);
-  }, [loadReviews]);
+    let cancelled = false;
+    fetchReviews(packageId, 0)
+      .then((data) => {
+        if (cancelled) return;
+        setReviews(data.reviews);
+        setTotal(data.total);
+        setAverage(data.average);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [packageId]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -98,6 +123,7 @@ export function Reviews({ packageId, isLoggedIn }: ReviewsProps) {
             <label className="text-sm font-medium">Your Review</label>
             <Textarea
               rows={3}
+              maxLength={2000}
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               placeholder="Share your experience..."

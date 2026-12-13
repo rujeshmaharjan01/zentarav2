@@ -1,13 +1,14 @@
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { isPrismaError } from "@/lib/admin-auth";
+import { canReviewBooking } from "@/lib/review-rules";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 const ReviewSchema = z.object({
-  packageId: z.string().min(1),
+  packageId: z.string().min(1).max(100),
   rating: z.number().int().min(1).max(5),
-  comment: z.string().optional(),
+  comment: z.string().trim().max(2000).optional(),
 });
 
 export async function GET(request: NextRequest) {
@@ -41,7 +42,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const parsed = ReviewSchema.safeParse(await request.json());
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
+
+  const parsed = ReviewSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten().fieldErrors }, { status: 400 });
   }
@@ -52,12 +60,16 @@ export async function POST(request: NextRequest) {
     where: {
       userId: session.user.id,
       packageId,
-      status: { in: ["confirmed", "completed"] },
+      status: "completed",
     },
-    select: { id: true },
+    orderBy: { travelDate: "desc" },
+    select: { status: true, travelDate: true },
   });
-  if (!booking) {
-    return NextResponse.json({ error: "Only travelers with a confirmed booking can review this package" }, { status: 403 });
+  if (!booking || !canReviewBooking(booking)) {
+    return NextResponse.json(
+      { error: "Only travelers who have completed this trip can review it" },
+      { status: 403 },
+    );
   }
 
   try {

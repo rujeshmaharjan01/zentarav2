@@ -4,20 +4,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Loader2, MessageCircle, Send } from "lucide-react";
 import { toast } from "sonner";
 import type { ChatMessageDto, ChatThreadDto } from "@/lib/chat";
+import { formatChatTime } from "@/lib/chat";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-function formatTime(value: string) {
-  return new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-}
-
 function formatDay(value: string) {
   const date = new Date(value);
   const now = new Date();
-  if (date.toDateString() === now.toDateString()) return formatTime(value);
+  if (date.toDateString() === now.toDateString()) return formatChatTime(value);
   return date.toLocaleDateString([], { month: "short", day: "numeric" });
 }
 
@@ -46,7 +43,9 @@ export function ChatInbox() {
 
   useEffect(() => {
     const initial = setTimeout(loadThreads, 0);
-    const interval = setInterval(loadThreads, 5000);
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") loadThreads();
+    }, 5000);
     return () => {
       clearTimeout(initial);
       clearInterval(interval);
@@ -71,7 +70,9 @@ export function ChatInbox() {
     }
 
     load();
-    const interval = setInterval(load, 3000);
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") load();
+    }, 3000);
     return () => {
       cancelled = true;
       clearInterval(interval);
@@ -210,7 +211,7 @@ export function ChatInbox() {
                           >
                             <p className="whitespace-pre-wrap break-words">{message.body}</p>
                             <p className={cn("mt-1 text-[10px]", message.sender === "admin" ? "text-primary-foreground/70" : "text-muted-foreground")}>
-                              {formatTime(message.createdAt)}
+                              {formatChatTime(message.createdAt)}
                             </p>
                           </div>
                         </div>

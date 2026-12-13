@@ -1,20 +1,11 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { sendMail } from "@/lib/mail";
 import { formatDay, parseDay } from "@/lib/date";
-import { roundMoney } from "@/lib/utils";
-import { z } from "zod";
-
-const BookingSchema = z.object({
-  packageId: z.string().min(1),
-  travelDate: z.string().min(1),
-  guests: z.union([z.number().int().positive(), z.string().min(1)]),
-  name: z.string().optional(),
-  email: z.string().optional(),
-  phone: z.string().optional(),
-  specialRequests: z.string().optional(),
-});
+import { roundMoney, escapeHtml } from "@/lib/utils";
+import { BookingSchema, bookingRequestError } from "@/lib/booking-rules";
+import { SITE_URL } from "@/lib/site";
 
 export async function GET(request: NextRequest) {
   const session = await getSession(request.headers);
@@ -24,7 +15,25 @@ export async function GET(request: NextRequest) {
 
   const bookings = await prisma.booking.findMany({
     where: { userId: session.user.id },
-    include: { package: { select: { id: true, title: true, imageUrl: true, destinationRel: { select: { name: true } } } } },
+    select: {
+      id: true,
+      packageId: true,
+      travelDate: true,
+      guests: true,
+      status: true,
+      createdAt: true,
+      name: true,
+      email: true,
+      phone: true,
+      package: {
+        select: {
+          id: true,
+          title: true,
+          imageUrl: true,
+          destinationRel: { select: { name: true } },
+        },
+      },
+    },
     orderBy: { createdAt: "desc" },
   });
 
@@ -46,27 +55,52 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  let body: unknown;
   try {
-    const parsed = BookingSchema.safeParse(await request.json());
-    if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.flatten().fieldErrors }, { status: 400 });
-    }
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
 
-    const { packageId, travelDate, guests, name, email, phone, specialRequests } = parsed.data;
-    const guestCount = typeof guests === "string" ? Number(guests) : guests;
-    if (!Number.isInteger(guestCount) || guestCount <= 0) {
-      return NextResponse.json({ error: "Invalid guest count" }, { status: 400 });
-    }
+  const parsed = BookingSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.flatten().fieldErrors }, { status: 400 });
+  }
 
-    let day: Date;
-    try {
-      day = parseDay(travelDate);
-    } catch {
-      return NextResponse.json({ error: "Invalid travel date" }, { status: 400 });
-    }
+  const { packageId, travelDate, guests, name, email, phone, specialRequests } = parsed.data;
+
+  let day: Date;
+  try {
+    day = parseDay(travelDate);
+  } catch {
+    return NextResponse.json({ error: "Invalid travel date" }, { status: 400 });
+  }
+
+  try {
     const pkg = await prisma.package.findUnique({ where: { id: packageId } });
     if (!pkg) {
       return NextResponse.json({ error: "Package not found" }, { status: 404 });
+    }
+
+    const requestError = bookingRequestError(
+      { travelDate: day, guests },
+      { available: pkg.available, maxGroupSize: pkg.maxGroupSize },
+    );
+    if (requestError) {
+      return NextResponse.json({ error: requestError }, { status: 400 });
+    }
+
+    const recent = await prisma.booking.count({
+      where: {
+        userId: session.user.id,
+        createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) },
+      },
+    });
+    if (recent >= 5) {
+      return NextResponse.json(
+        { error: "You have sent several requests already. Please contact us directly for more." },
+        { status: 429 },
+      );
     }
 
     // No capacity gate: requests are always accepted and availability is confirmed manually.
@@ -76,8 +110,8 @@ export async function POST(request: NextRequest) {
         userId: session.user.id,
         packageId,
         travelDate: day,
-        guests: guestCount,
-        totalPrice: roundMoney(pkg.price * guestCount),
+        guests,
+        totalPrice: roundMoney(pkg.price * guests),
         name: name || null,
         email: email || null,
         phone: phone || null,
@@ -85,29 +119,62 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    const toEmail = email || session.user.email;
-    if (toEmail) {
-      sendMail({
-        to: toEmail,
-        subject: `Booking Received — ${pkg.title}`,
-        html: `
-          <h2>We've received your request</h2>
-          <p>We'll review availability and email your tailored quote within 24 hours.</p>
-          <p><strong>Package:</strong> ${pkg.title}</p>
-          <p><strong>Date:</strong> ${formatDay(day)}</p>
-          <p><strong>Guests:</strong> ${guestCount}</p>
-          <p><strong>Status:</strong> Awaiting quote</p>
-          <br>
-          <p>For questions, reply to this email or call +977-9761506543.</p>
-          <p>— Zentara Travels</p>
-        `,
-      }).catch(console.error);
-    }
+    const customerEmail = email || session.user.email;
+    const notifyEmail =
+      process.env.BOOKING_NOTIFY_EMAIL || process.env.SMTP_FROM || "zentaratravel@gmail.com";
+    const title = escapeHtml(pkg.title);
+    const guestName = escapeHtml(name || session.user.name);
 
-    return NextResponse.json(booking);
+    after(async () => {
+      const results = await Promise.allSettled([
+        customerEmail
+          ? sendMail({
+              to: customerEmail,
+              subject: `Booking Received — ${pkg.title}`,
+              html: `
+                <h2>We've received your request</h2>
+                <p>We'll review availability and email your tailored quote within 24 hours.</p>
+                <p><strong>Package:</strong> ${title}</p>
+                <p><strong>Date:</strong> ${formatDay(day)}</p>
+                <p><strong>Guests:</strong> ${guests}</p>
+                <p><strong>Status:</strong> Awaiting quote</p>
+                <p><a href="${SITE_URL}/dashboard">View your request</a></p>
+                <br>
+                <p>For questions, reply to this email or call +977-9761506543.</p>
+                <p>— Zentara Travels</p>
+              `,
+            })
+          : Promise.resolve(),
+        sendMail({
+          to: notifyEmail,
+          subject: `New booking request — ${pkg.title}`,
+          html: `
+            <h2>New booking request</h2>
+            <p><strong>Package:</strong> ${title}</p>
+            <p><strong>Date:</strong> ${formatDay(day)}</p>
+            <p><strong>Guests:</strong> ${guests}</p>
+            <p><strong>Name:</strong> ${guestName}</p>
+            <p><strong>Email:</strong> ${escapeHtml(customerEmail)}</p>
+            <p><strong>Phone:</strong> ${escapeHtml(phone || "—")}</p>
+            <p><strong>Requests:</strong> ${escapeHtml(specialRequests || "—")}</p>
+            <p><a href="${SITE_URL}/admin/bookings">Open the admin bookings page</a></p>
+          `,
+        }),
+      ]);
+
+      for (const result of results) {
+        if (result.status === "rejected") {
+          console.error("booking email failed:", result.reason);
+        }
+      }
+    });
+
+    return NextResponse.json({ id: booking.id, status: booking.status }, { status: 201 });
   } catch (e: unknown) {
-    const message = e instanceof Error ? e.message : String(e);
-    console.error("POST /api/bookings error:", message, e);
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("POST /api/bookings error:", e);
+    return NextResponse.json(
+      { error: "Could not create your request. Please try again." },
+      { status: 500 },
+    );
   }
 }

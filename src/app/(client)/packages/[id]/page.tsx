@@ -1,7 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
-import { getSession } from "@/lib/auth";
-import { headers } from "next/headers";
+import { cache } from "react";
 import { Badge } from "@/components/ui/badge";
 import { SectionNav } from "@/components/package-detail/section-nav";
 import { TripStats } from "@/components/package-detail/trip-stats";
@@ -33,19 +32,18 @@ export const revalidate = 60;
 
 type PageProps = { params: Promise<{ id: string }> };
 
+const getPackage = cache((id: string) =>
+  prisma.package.findUnique({
+    where: { id },
+    include: { destinationRel: { select: { name: true } } },
+  }),
+);
+
 export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { id } = await params;
-  const pkg = await prisma.package.findUnique({
-    where: { id },
-    select: {
-      title: true,
-      description: true,
-      imageUrl: true,
-      destinationRel: { select: { name: true } },
-    },
-  });
+  const pkg = await getPackage(id);
   if (!pkg) return {};
   const title = `${pkg.title.slice(0, 50)} - Zentara Travels`;
   return {
@@ -71,13 +69,7 @@ export default async function PackageDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [pkg, session] = await Promise.all([
-    prisma.package.findUnique({
-      where: { id },
-      include: { destinationRel: { select: { name: true } } },
-    }),
-    getSession(await headers()),
-  ]);
+  const pkg = await getPackage(id);
 
   if (!pkg) notFound();
 
@@ -259,7 +251,7 @@ export default async function PackageDetailPage({
               <h2 id="reviews-heading" className="text-xl font-semibold mb-4">
                 Reviews
               </h2>
-              <Reviews packageId={pkg.id} isLoggedIn={!!session} />
+              <Reviews packageId={pkg.id} />
             </section>
 
             {/* Similar Trips */}

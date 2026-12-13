@@ -27,7 +27,7 @@ interface Booking {
   phone?: string | null;
   specialRequests?: string | null;
   user: { name: string; email: string };
-  package: { title: string; price: number; duration: number; destinationRel: { name: string } | null };
+  package: { title: string; duration: number; destinationRel: { name: string } | null };
 }
 
 const statusFilters = ["all", "pending", "confirmed", "completed", "cancelled"] as const;
@@ -42,6 +42,8 @@ export default function AdminBookingsPage() {
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [search, setSearch] = useState("");
   const [detailBooking, setDetailBooking] = useState<Booking | null>(null);
+  const [quote, setQuote] = useState("");
+  const [savingQuote, setSavingQuote] = useState(false);
 
   useEffect(() => {
     fetch("/api/admin/bookings")
@@ -73,23 +75,68 @@ export default function AdminBookingsPage() {
     return c;
   }, [bookings]);
 
-  async function updateStatus(id: string, status: string) {
+  async function updateStatus(id: string, status: string, totalPrice?: number) {
     if (!window.confirm(`${status.charAt(0).toUpperCase() + status.slice(1)} this booking?`)) return;
     setUpdatingId(id);
     try {
       const res = await fetch(`/api/admin/bookings/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
+        body: JSON.stringify({ status, ...(totalPrice !== undefined ? { totalPrice } : {}) }),
       });
-      if (!res.ok) throw new Error("Failed to update");
-      setBookings((prev) => prev.map((b) => (b.id === id ? { ...b, status } : b)));
-      setDetailBooking((prev) => (prev && prev.id === id ? { ...prev, status } : prev));
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Failed to update booking");
+      setBookings((prev) =>
+        prev.map((b) =>
+          b.id === id ? { ...b, status: data.status, totalPrice: data.totalPrice } : b,
+        ),
+      );
+      setDetailBooking((prev) =>
+        prev && prev.id === id
+          ? { ...prev, status: data.status, totalPrice: data.totalPrice }
+          : prev,
+      );
       toast.success(`Booking ${status}`);
-    } catch {
-      toast.error("Failed to update booking");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update booking");
     } finally {
       setUpdatingId(null);
+    }
+  }
+
+  function openDetails(booking: Booking) {
+    setDetailBooking(booking);
+    setQuote(String(booking.totalPrice));
+  }
+
+  async function saveQuote() {
+    if (!detailBooking) return;
+    const value = Number(quote);
+    if (!Number.isFinite(value) || value <= 0) {
+      toast.error("Enter a valid quote total");
+      return;
+    }
+
+    setSavingQuote(true);
+    try {
+      const res = await fetch(`/api/admin/bookings/${detailBooking.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ totalPrice: value }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Failed to save quote");
+      setBookings((prev) =>
+        prev.map((b) => (b.id === detailBooking.id ? { ...b, totalPrice: data.totalPrice } : b)),
+      );
+      setDetailBooking((prev) =>
+        prev ? { ...prev, totalPrice: data.totalPrice } : prev,
+      );
+      toast.success("Quote saved");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to save quote");
+    } finally {
+      setSavingQuote(false);
     }
   }
 
@@ -179,7 +226,7 @@ export default function AdminBookingsPage() {
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1">
-                          <Button size="sm" variant="ghost" className="h-8 w-8 p-0" onClick={() => setDetailBooking(b)}>
+                          <Button size="sm" variant="ghost" className="h-8 w-8 p-0" onClick={() => openDetails(b)}>
                             <Eye className="h-4 w-4" />
                           </Button>
                           {b.status === "pending" && (
@@ -242,8 +289,25 @@ export default function AdminBookingsPage() {
                   <p className="font-medium">{detailBooking.guests}</p>
                 </div>
                 <div>
-                  <p className="text-muted-foreground">Total</p>
-                  <p className="font-medium">{formatMoney(detailBooking.totalPrice)}</p>
+                  <p className="text-muted-foreground">Quote total (USD)</p>
+                  <div className="mt-1 flex gap-2">
+                    <Input
+                      type="number"
+                      min="1"
+                      step="0.01"
+                      value={quote}
+                      onChange={(e) => setQuote(e.target.value)}
+                      className="h-9"
+                    />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={saveQuote}
+                      disabled={savingQuote}
+                    >
+                      {savingQuote ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Save"}
+                    </Button>
+                  </div>
                 </div>
               </div>
 
@@ -282,6 +346,17 @@ export default function AdminBookingsPage() {
                   )}
                 </div>
               </div>
+
+              {detailBooking.status === "pending" && (
+                <Button
+                  className="w-full"
+                  onClick={() => updateStatus(detailBooking.id, "confirmed", Number(quote))}
+                  disabled={updatingId === detailBooking.id || savingQuote}
+                >
+                  {updatingId === detailBooking.id && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Confirm with this quote
+                </Button>
+              )}
             </div>
           )}
         </DialogContent>

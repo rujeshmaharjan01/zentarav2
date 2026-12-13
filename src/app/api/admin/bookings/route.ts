@@ -8,7 +8,28 @@ export async function GET(request: Request) {
 
   const bookings = await prisma.booking.findMany({
     orderBy: { createdAt: "desc" },
-    include: { user: true, package: { include: { destinationRel: { select: { name: true } } } } },
+    // shortcut: newest 200; add server-side pagination when older records matter.
+    take: 200,
+    select: {
+      id: true,
+      travelDate: true,
+      guests: true,
+      totalPrice: true,
+      status: true,
+      createdAt: true,
+      name: true,
+      email: true,
+      phone: true,
+      specialRequests: true,
+      user: { select: { name: true, email: true } },
+      package: {
+        select: {
+          title: true,
+          duration: true,
+          destinationRel: { select: { name: true } },
+        },
+      },
+    },
   });
 
   return NextResponse.json(bookings);

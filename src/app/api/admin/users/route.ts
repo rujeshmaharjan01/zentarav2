@@ -8,7 +8,17 @@ export async function GET(request: Request) {
 
   const users = await prisma.user.findMany({
     orderBy: { createdAt: "desc" },
-    include: { _count: { select: { bookings: true } } },
+    // shortcut: newest 200; add server-side pagination when older records matter.
+    take: 200,
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      emailVerified: true,
+      createdAt: true,
+      _count: { select: { bookings: true } },
+    },
   });
 
   return NextResponse.json(users);

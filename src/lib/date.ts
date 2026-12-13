@@ -1,5 +1,3 @@
-const DAY_MS = 86_400_000;
-
 /** Parse a calendar day (YYYY-MM-DD) as UTC midnight. */
 export function parseDay(value: string): Date {
   const day = value.slice(0, 10);
@@ -8,12 +6,6 @@ export function parseDay(value: string): Date {
     throw new Error("Invalid date");
   }
   return date;
-}
-
-/** Inclusive UTC window for a stored calendar day. */
-export function dayWindow(date: Date) {
-  const start = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
-  return { start, end: new Date(start.getTime() + DAY_MS - 1) };
 }
 
 /** The local calendar day of a date picker value, e.g. 2026-12-05. */

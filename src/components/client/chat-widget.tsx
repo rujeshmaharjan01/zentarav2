@@ -6,14 +6,11 @@ import { Loader2, MessageCircle, Send } from "lucide-react";
 import { toast } from "sonner";
 import { useSession } from "@/lib/auth-client";
 import type { ChatMessageDto } from "@/lib/chat";
+import { formatChatTime } from "@/lib/chat";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-
-function formatTime(value: string) {
-  return new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-}
 
 export function ChatWidget() {
   const { data: session, isPending } = useSession();
@@ -49,10 +46,22 @@ export function ChatWidget() {
     }
 
     load();
-    const interval = setInterval(load, open ? 3000 : 15000);
+    if (!open) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const interval = setInterval(load, 3000);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
     return () => {
       cancelled = true;
       clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [session, open]);
 
@@ -155,7 +164,7 @@ export function ChatWidget() {
                       >
                         <p className="whitespace-pre-wrap break-words">{message.body}</p>
                         <p className={cn("mt-1 text-[10px]", message.sender === "user" ? "text-primary-foreground/70" : "text-muted-foreground")}>
-                          {formatTime(message.createdAt)}
+                          {formatChatTime(message.createdAt)}
                         </p>
                       </div>
                     </div>

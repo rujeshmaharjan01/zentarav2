@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { dayWindow, formatDay, formatDayShort, parseDay, toDayString } from "../src/lib/date";
+import { formatDay, formatDayShort, parseDay, toDayString } from "../src/lib/date";
 
 test("a Nepal calendar day stays the same day in UTC", () => {
   const day = parseDay("2026-12-05");
@@ -10,12 +10,6 @@ test("a Nepal calendar day stays the same day in UTC", () => {
 
 test("the date picker serializes its local calendar day", () => {
   expect(toDayString(new Date(2026, 11, 5))).toBe("2026-12-05");
-});
-
-test("the availability window covers exactly the UTC day", () => {
-  const { start, end } = dayWindow(parseDay("2026-12-05"));
-  expect(start.toISOString()).toBe("2026-12-05T00:00:00.000Z");
-  expect(end.toISOString()).toBe("2026-12-05T23:59:59.999Z");
 });
 
 test("impossible dates are rejected", () => {

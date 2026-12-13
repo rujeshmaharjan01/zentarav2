@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { useRouter } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Compass } from "lucide-react";
 import { BookingCard } from "./booking-card";
@@ -11,7 +10,6 @@ interface Booking {
   id: string;
   travelDate: string;
   guests: number;
-  totalPrice: number;
   status: string;
   createdAt: string;
   package: {
@@ -24,7 +22,6 @@ interface Booking {
 }
 
 export default function DashboardPage() {
-  const router = useRouter();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
 
